@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Портфолио — рабочий стол</title>
+  <meta name="description" content="Портфолио в виде рабочего стола macOS: папки с проектами, окна и док.">
+  <meta name="theme-color" content="#2b7aad">
+  <meta name="color-scheme" content="light">
+
+  <!--
+    Структура проекта:
+      index.html
+      Фото/
+        background.jpg  ← фоновое изображение
+    Папка «Фото» должна лежать рядом с index.html.
+  -->
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 80'%3E%3Cpath fill='%23aebbc6' d='M8 16a8 8 0 0 1 8-8h19.4a8 8 0 0 1 5.8 2.5l3 3.1A8 8 0 0 0 50 16h30a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8z'/%3E%3Cpath fill='%23f4f7f9' d='M8 31a7 7 0 0 1 7-7h66a7 7 0 0 1 7 7v33a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8z'/%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script>document.documentElement.classList.add('js');</script>
+  <noscript><style>.wallpaper__photo{background-image:url("Фото/background.jpg");opacity:1}</style></noscript>
+
+  <style>
+    /* ============================================================
+       Переменные
+       ============================================================ */
+    :root {
+      /* На технике Apple — SF Pro, на остальных устройствах — Inter */
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+      --ink: #1d1d1f;
+      --ink-2: #353d45;
+      --ink-3: #454e57;
+      --hairline: rgba(20, 30, 40, .13);
+
+      /* Точка фокуса фона: герой снимка стоит в правой части кадра */
+      --wallpaper-focus: 82% 40%;
+
+      --menubar-h: 28px;
+      --dock-size: clamp(40px, 12vw, 54px);
+      --dock-gap: clamp(4px, 1.2vw, 8px);
+      --icon-w: 112px;
+      --icon-h: 110px;
+
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+
+      --ease-out: cubic-bezier(.2, .8, .2, 1);
+      --ease-spring: cubic-bezier(.22, 1.12, .32, 1);
+    }
+
+    /* ============================================================
+       База
+       ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--ink);
+      background: #2b7aad;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      overscroll-behavior: none;
+    }
+
+    h1, h2, h3, p, dl, dd, ul { margin: 0; }
+    ul { padding: 0; list-style: none; }
+    a { color: inherit; }
+    svg { display: block; }
+
+    button {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    ::selection { background: rgba(29, 29, 31, .16); }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+    /* Двойное кольцо фокуса: читается и на небе, и на снегу */
+    :focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px rgba(8, 22, 36, .6);
+    }
+
+    /* Буквы на иконках программ */
+    .glyph {
+      font-family: var(--font);
+      font-size: 27px;
+      font-weight: 700;
+      letter-spacing: -.5px;
+    }
+
+    .noscript {
+      position: fixed;
+      z-index: 50;
+      left: 50%;
+      top: 45%;
+      transform: translate(-50%, -50%);
+      padding: 10px 18px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .86);
+      font-size: 14px;
+      text-align: center;
+    }
+
+    /* ============================================================
+       Фон: фиксированный слой во весь экран, изображение — cover.
+       Пока фото не загрузилось (или его нет), видна заглушка
+       в тех же тонах: небо и снег.
+       ============================================================ */
+    .wallpaper {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 48% 30% at 90% 108%, #e9f0f5 0 99.3%, transparent 100%),
+        radial-gradient(ellipse 60% 22% at 34% 106%, #fcfdfe 0 99.3%, transparent 100%),
+        linear-gradient(180deg, #1b659c 0%, #2b7aad 40%, #5799c1 74%, #a6cce0 100%);
+    }
+
+    .wallpaper__photo {
+      position: absolute;
+      inset: 0;
+      background-repeat: no-repeat;
+      background-size: cover;
+      background-position: var(--wallpaper-focus);
+      opacity: 0;
+      transition: opacity 1s ease;
+    }
+    .wallpaper__photo.is-loaded { opacity: 1; }
+
+    /* Едва заметное затемнение под строкой меню и доком */
+    .wallpaper::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(6, 22, 40, .16) 0%, rgba(6, 22, 40, 0) 16%, rgba(6, 22, 40, 0) 76%, rgba(6, 22, 40, .2) 100%);
+      pointer-events: none;
+    }
+
+    /* ============================================================
+       Строка меню
+       ============================================================ */
+    .menubar {
+      position: fixed;
+      z-index: 30;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: calc(var(--menubar-h) + var(--safe-top));
+      padding: var(--safe-top) calc(14px + var(--safe-right)) 0 calc(10px + var(--safe-left));
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: -.003em;
+      color: var(--ink);
+      background: rgba(255, 255, 255, .44);
+      -webkit-backdrop-filter: blur(24px) saturate(170%);
+      backdrop-filter: blur(24px) saturate(170%);
+      box-shadow: 0 .5px 0 rgba(4, 22, 40, .2);
+    }
+    html.js .menubar { animation: bar-in .8s var(--ease-out) .05s backwards; }
+
+    .menubar__group { display: flex; align-items: center; min-width: 0; }
+    .menubar__logo { display: grid; place-items: center; width: 24px; height: 22px; }
+    .menubar__app { padding: 0 10px 0 4px; font-weight: 700; white-space: nowrap; }
+
+    .menubar__item {
+      position: relative;
+      height: calc(var(--menubar-h) - 6px);
+      padding: 0 9px;
+      border-radius: 5px;
+      white-space: nowrap;
+      transition: background-color .15s ease;
+    }
+    .menubar__item::after { content: ""; position: absolute; inset: -9px 0; }
+    .menubar__item:active { background: rgba(20, 30, 40, .18); }
+
+    .menubar__clock {
+      display: flex;
+      gap: 7px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ============================================================
+       Рабочий стол и иконки
+       ============================================================ */
+    .desktop {
+      position: fixed;
+      z-index: 1;
+      top: calc(var(--menubar-h) + var(--safe-top));
+      left: var(--safe-left);
+      right: var(--safe-right);
+      bottom: calc(var(--dock-size) + 34px + var(--safe-bottom));
+    }
+
+    /* --x и --y — доли свободного места: 0 — левый/верхний край, 1 — правый/нижний */
+    .icon {
+      position: absolute;
+      left: calc((100% - var(--icon-w)) * var(--x, .5));
+      top: calc((100% - var(--icon-h)) * var(--y, .5));
+      width: var(--icon-w);
+      height: var(--icon-h);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 4px;
+      border-radius: 14px;
+      touch-action: none;
+    }
+    html.js .icon {
+      animation: icon-in .9s var(--ease-out) backwards;
+      animation-delay: calc(380ms + var(--i, 0) * 110ms);
+    }
+
+    .icon__art {
+      flex: none;
+      width: 76px;
+      height: 64px;
+      filter: drop-shadow(0 10px 14px rgba(6, 28, 50, .26)) drop-shadow(0 1px 1.5px rgba(6, 28, 50, .3));
+      transition: transform .35s var(--ease-out), filter .35s ease;
+    }
+    .icon__art svg { width: 100%; height: 100%; }
+
+    .icon__label {
+      max-width: 100%;
+      padding: 3px 8px 4px;
+      border-radius: 7px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.25;
+      letter-spacing: -.005em;
+      color: var(--ink);
+      background: rgba(255, 255, 255, .7);
+      box-shadow: 0 1px 3px rgba(6, 28, 50, .14);
+      transition: background-color .2s ease;
+    }
+
+    .icon:focus-visible .icon__label { background: rgba(255, 255, 255, .95); }
+    .icon:active .icon__art { transform: scale(.95); }
+
+    .icon.is-dragging { z-index: 5; cursor: grabbing; }
+    .icon.is-dragging .icon__art {
+      transform: translateY(-2px) scale(1.07);
+      filter: drop-shadow(0 20px 22px rgba(6, 28, 50, .34)) drop-shadow(0 1px 1.5px rgba(6, 28, 50, .3));
+    }
+    .icon.is-dragging .icon__label { background: rgba(255, 255, 255, .95); }
+
+    /* ============================================================
+       Док
+       ============================================================ */
+    .dock-wrap {
+      position: fixed;
+      z-index: 20;
+      left: 0;
+      right: 0;
+      bottom: calc(10px + var(--safe-bottom));
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+    html.js .dock-wrap { animation: dock-in 1s var(--ease-out) .5s backwards; }
+
+    /* Высота панели постоянна: увеличенные иконки «вырастают» вверх */
+    .dock {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      gap: var(--dock-gap);
+      height: calc(var(--dock-size) + 17px);
+      padding: 0 8px 9px;
+      border: 1px solid rgba(255, 255, 255, .4);
+      border-radius: calc(var(--dock-size) * .3 + 8px);
+      background: rgba(255, 255, 255, .3);
+      -webkit-backdrop-filter: blur(24px) saturate(170%);
+      backdrop-filter: blur(24px) saturate(170%);
+      box-shadow: 0 12px 36px rgba(4, 22, 40, .24), 0 0 0 .5px rgba(4, 22, 40, .18);
+      pointer-events: auto;
+    }
+
+    /* Невидимая «линейка»: по ней скрипт узнаёт базовый размер иконки */
+    .dock__ruler {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--dock-size);
+      height: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Пока курсор в доке, невидимая полоса над панелью удерживает наведение
+       между увеличенными иконками — эффект не «срывается» */
+    .dock.is-hot::before {
+      content: "";
+      position: absolute;
+      left: -12px;
+      right: -12px;
+      bottom: 100%;
+      height: 28px;
+    }
+
+    /* --size выставляет скрипт при наведении (эффект magnification) */
+    .dock__item {
+      position: relative;
+      flex: none;
+      width: var(--size, var(--dock-size));
+      height: var(--size, var(--dock-size));
+      border-radius: 23%;
+    }
+
+    .dock__icon {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 3px 5px rgba(4, 22, 40, .28));
+    }
+    .dock__item:active .dock__icon { filter: brightness(.82) drop-shadow(0 3px 5px rgba(4, 22, 40, .28)); }
+    .dock__item.is-launching .dock__icon { animation: dock-bounce .75s cubic-bezier(.3, 0, .4, 1); }
+
+    /* Точка «программа запущена» */
+    .dock__item::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -7px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(20, 26, 32, .8);
+      transform: translateX(-50%) scale(0);
+      transition: transform .3s var(--ease-out);
+    }
+    .dock__item.is-running::after { transform: translateX(-50%) scale(1); }
+
+    .dock__tip {
+      position: absolute;
+      z-index: 2;
+      left: 50%;
+      bottom: calc(100% + 12px);
+      padding: 4px 10px 5px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.3;
+      white-space: nowrap;
+      color: var(--ink);
+      background: rgba(248, 249, 250, .93);
+      box-shadow: 0 6px 16px rgba(4, 22, 40, .22), 0 0 0 .5px rgba(4, 22, 40, .16);
+      opacity: 0;
+      transform: translate(-50%, 4px);
+      transition: opacity .15s ease, transform .15s ease;
+      pointer-events: none;
+    }
+    .dock__item:focus-visible .dock__tip { opacity: 1; transform: translate(-50%, 0); }
+
+    .dock__sep {
+      flex: none;
+      width: 1px;
+      height: calc(var(--dock-size) * .78);
+      margin: 0 2px calc(var(--dock-size) * .11);
+      background: rgba(10, 30, 50, .26);
+    }
+
+    /* ============================================================
+       Уведомление (появляется, если фото в папке «Фото» не найдено)
+       ============================================================ */
+    .toast {
+      position: fixed;
+      z-index: 40;
+      top: calc(var(--menubar-h) + var(--safe-top) + 10px);
+      right: calc(12px + var(--safe-right));
+      width: min(348px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+      display: grid;
+      grid-template-columns: 36px 1fr 30px;
+      gap: 12px;
+      align-items: start;
+      padding: 13px 9px 14px 14px;
+      border-radius: 16px;
+      background: rgba(247, 249, 250, .8);
+      -webkit-backdrop-filter: blur(28px) saturate(170%);
+      backdrop-filter: blur(28px) saturate(170%);
+      box-shadow: 0 0 0 .5px rgba(0, 0, 0, .18), 0 14px 40px rgba(4, 20, 36, .28);
+      opacity: 0;
+      transform: translateX(24px);
+      transition: opacity .4s ease, transform .5s var(--ease-out);
+    }
+    .toast.is-visible { opacity: 1; transform: none; }
+
+    .toast__icon { width: 36px; height: 30px; margin-top: 2px; }
+    .toast__title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+    .toast__text { margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+    .toast__text b { font-weight: 600; color: var(--ink); }
+
+    .toast__close {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      color: var(--ink-2);
+      transition: background-color .15s ease;
+    }
+    .toast__close::after { content: ""; position: absolute; inset: -7px; }
+    .toast__close:active { background: rgba(20, 30, 40, .16); }
+    .toast :focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 5px rgba(255, 255, 255, .75); }
+
+    /* ============================================================
+       Модальное окно в стиле macOS
+       Затемнение и окно — соседние элементы: так размытие фона
+       под окном не «мигает» во время анимации прозрачности.
+       ============================================================ */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(18px + var(--safe-top)) calc(12px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    }
+    .modal.is-closing { pointer-events: none; }
+
+    .modal__scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 16, 28, .42);
+      opacity: 0;
+      transition: opacity .3s ease;
+    }
+    .modal.is-open .modal__scrim { opacity: 1; }
+
+    .window {
+      --window-shadow: 0 0 0 .5px rgba(0, 0, 0, .3), 0 36px 90px rgba(3, 16, 30, .5), 0 10px 24px rgba(3, 16, 30, .22);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: min(var(--win-w, 600px), 100%);
+      max-height: min(100%, 760px);
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(249, 250, 251, .8);
+      -webkit-backdrop-filter: blur(36px) saturate(180%);
+      backdrop-filter: blur(36px) saturate(180%);
+      box-shadow: var(--window-shadow);
+      opacity: 0;
+      transform: scale(.32);
+      transition: transform .46s var(--ease-spring), opacity .24s ease;
+    }
+    .window:focus, .window:focus-visible { outline: none; box-shadow: var(--window-shadow); }
+    .modal.is-open .window { opacity: 1; transform: none; }
+    .modal.is-closing .window { transition: transform .26s cubic-bezier(.5, 0, .85, .35), opacity .2s ease .05s; }
+
+    /* Светлая кромка стекла */
+    .window::before {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55);
+      pointer-events: none;
+    }
+
+    .window[data-type="gallery"] { --win-w: 780px; }
+    .window[data-type="note"] { --win-w: 520px; }
+    .window[data-type="contact"] { --win-w: 440px; }
+
+    .window :focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 5px rgba(255, 255, 255, .75); }
+
+    /* Заголовок окна */
+    .window__bar {
+      position: relative;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 46px;
+      padding: 0 78px;
+      border-bottom: 1px solid var(--hairline);
+      background: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .16));
+    }
+
+    .window__title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -.005em;
+      color: var(--ink-2);
+    }
+    .window__title-icon { flex: none; width: 18px; height: 15px; }
+    .window__title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* «Светофор»: красная кнопка закрывает окно, две серые неактивны, как в диалогах macOS */
+    .lights {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .light {
+      position: relative;
+      flex: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #d2d7dc;
+      box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .14);
+    }
+    .light--close {
+      display: grid;
+      place-items: center;
+      background: #ff5f57;
+      color: rgba(84, 6, 0, .82);
+      transition: background-color .15s ease;
+    }
+    .light--close::after { content: ""; position: absolute; inset: -16px -4px -16px -16px; }
+    .light--close svg { width: 8px; height: 8px; }
+    .light--close:active { background: #d9443c; }
+
+    /* Содержимое окна */
+    .window__body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 40px 44px 42px;
+      -webkit-user-select: text;
+      user-select: text;
+      transition: opacity .14s ease, transform .14s ease;
+    }
+    .window__body.is-swapping { opacity: 0; transform: translateY(5px); }
+    .window[data-type="note"] .window__body { padding: 32px 36px 38px; }
+
+    /* Переключение проектов */
+    .window__foot {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border-top: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, .3);
+    }
+    .navbtn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background-color .15s ease;
+    }
+    .navbtn svg { flex: none; width: 14px; height: 14px; }
+    .navbtn:active { background: rgba(20, 30, 40, .15); }
+
+
+    /* ---------- Окно проекта: «редакционная» вёрстка ---------- */
+    .doc__kicker {
+      margin-bottom: 14px;
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    /* ---------- Галерея папки: только примеры работ, без описаний ---------- */
+    .gallery { min-height: 220px; }
+
+    .gallery__grid { column-count: 2; column-gap: 12px; }
+
+    .gallery__item {
+      display: block;
+      width: 100%;
+      margin: 0 0 12px;
+      border-radius: 10px;
+      overflow: hidden;
+      break-inside: avoid;
+      background: rgba(20, 30, 40, .1);
+      transition: transform .25s var(--ease-out), box-shadow .25s ease;
+    }
+    .gallery__item img,
+    .gallery__item video { display: block; width: 100%; height: auto; }
+    .gallery__item video { background: #0d141b; }
+    .gallery__item:active { transform: scale(.985); }
+
+    /* Пока файлы ищутся в папке */
+    .gallery__skeleton {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .gallery__skeleton span {
+      height: 150px;
+      border-radius: 10px;
+      background: linear-gradient(100deg, rgba(20, 30, 40, .08) 35%, rgba(20, 30, 40, .17) 50%, rgba(20, 30, 40, .08) 65%);
+      background-size: 300% 100%;
+      animation: shimmer 1.5s linear infinite;
+    }
+    .gallery__skeleton span:nth-child(2) { height: 112px; }
+    .gallery__skeleton span:nth-child(3) { height: 118px; }
+    .gallery__skeleton span:nth-child(4) { height: 164px; }
+
+    /* Если в папке ничего не нашлось — короткая инструкция */
+    .gallery__empty {
+      padding: 18px 20px 20px;
+      border: 1px dashed rgba(20, 30, 40, .3);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .42);
+    }
+    .gallery__empty h3 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+    .gallery__empty p { margin-top: 9px; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+    .gallery__path {
+      margin-top: 12px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(20, 30, 40, .09);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      overflow-wrap: anywhere;
+    }
+    .gallery__empty code {
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(20, 30, 40, .09);
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+
+    /* ---------- Просмотр изображения на весь экран ---------- */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      background: rgba(4, 14, 26, .9);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      opacity: 0;
+      transition: opacity .25s ease;
+    }
+    .lightbox.is-open { opacity: 1; }
+
+    .lightbox__stage {
+      margin: 0;
+      max-width: 100%;
+      max-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lightbox__stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 6px;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, .55);
+    }
+
+    .lightbox__btn {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      color: #fff;
+      background: rgba(255, 255, 255, .18);
+      transition: background-color .15s ease, opacity .2s ease;
+    }
+    .lightbox__btn svg { width: 15px; height: 15px; }
+    .lightbox__btn:active { background: rgba(255, 255, 255, .34); }
+    .lightbox__btn[hidden] { display: none; }
+    .lightbox__close { top: calc(14px + var(--safe-top)); right: calc(14px + var(--safe-right)); }
+    .lightbox__prev { left: calc(12px + var(--safe-left)); top: 50%; transform: translateY(-50%); }
+    .lightbox__next { right: calc(12px + var(--safe-right)); top: 50%; transform: translateY(-50%); }
+    .lightbox__index {
+      position: absolute;
+      left: 50%;
+      bottom: calc(16px + var(--safe-bottom));
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, .72);
+    }
+    .lightbox :focus-visible { outline-color: #fff; box-shadow: 0 0 0 5px rgba(0, 0, 0, .45); }
+
+    /* ---------- Обо мне.txt ---------- */
+    .note { font-family: var(--mono); font-size: 14px; line-height: 1.75; }
+    .note p + p { margin-top: 1.1em; }
+    .note__caret {
+      display: inline-block;
+      width: .55em;
+      height: 1.15em;
+      margin-left: 4px;
+      vertical-align: -.2em;
+      background: var(--ink);
+      animation: caret 1.1s steps(1) infinite;
+    }
+
+    /* ---------- Контакты ---------- */
+    .contact__title {
+      font-size: clamp(26px, 5vw, 32px);
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: -.026em;
+      text-wrap: balance;
+    }
+    .contact__text { margin-top: 14px; font-size: 15px; line-height: 1.58; color: var(--ink-2); text-wrap: pretty; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      margin-top: 22px;
+      padding: 0 22px;
+      border-radius: 11px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color .15s ease, transform .15s ease;
+    }
+    .btn:active { transform: scale(.98); }
+    .contact__list { margin-top: 26px; border-top: 1px solid var(--hairline); }
+    .contact__list li {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 14px;
+    }
+    .contact__list li > span {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .contact__list a {
+      margin: -8px 0;
+      padding: 8px 0;
+      font-weight: 500;
+      text-align: right;
+      overflow-wrap: anywhere;
+      text-decoration: underline;
+      text-decoration-color: rgba(20, 30, 40, .32);
+      text-underline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    /* ============================================================
+       Наведение — только там, где есть настоящий курсор
+       ============================================================ */
+    @media (hover: hover) {
+      .menubar__item:hover { background: rgba(20, 30, 40, .1); }
+      .icon:hover .icon__art { transform: translateY(-3px); }
+      .icon:hover .icon__label { background: rgba(255, 255, 255, .95); }
+      .icon:active .icon__art { transform: scale(.95); }
+      .icon.is-dragging .icon__art { transform: translateY(-2px) scale(1.07); }
+      .dock__item:hover .dock__tip { opacity: 1; transform: translate(-50%, 0); }
+      .toast__close:hover { background: rgba(20, 30, 40, .1); }
+      .light--close:hover { background: #ff4b42; }
+      .navbtn:hover { background: rgba(20, 30, 40, .08); }
+      .btn:hover { background: #000; }
+      .contact__list a:hover { text-decoration-color: currentColor; }
+    }
+
+    /* ============================================================
+       Сенсорные экраны: крупнее области нажатия
+       ============================================================ */
+    @media (pointer: coarse) {
+      :root { --menubar-h: 34px; }
+      .light { width: 16px; height: 16px; }
+      .light--close svg { width: 10px; height: 10px; }
+      .light--close::after { inset: -14px -4px -14px -16px; }
+      .lights { gap: 9px; }
+      .window__bar { padding: 0 86px; }
+      .navbtn { min-height: 44px; padding: 0 14px; }
+    }
+
+    /* ============================================================
+       Компактный режим: иконки выстраиваются в сетку над доком
+       (лицо героя на фото остаётся открытым), перетаскивание отключено
+       ============================================================ */
+    @media (max-width: 820px), (max-height: 560px) {
+      .desktop {
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 10px 12px 8px;
+      }
+      .desktop__grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+        gap: 4px 2px;
+        justify-items: center;
+        margin-top: auto;
+      }
+      .icon {
+        position: static;
+        width: 100%;
+        max-width: 124px;
+        min-width: 0;
+        height: auto;
+        padding: 8px 2px;
+        touch-action: manipulation;
+      }
+      .icon__art { width: 66px; height: 55px; }
+    }
+
+    @media (max-width: 600px) {
+      .desktop__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .menubar__item { display: none; }
+      .window__body,
+      .window[data-type="note"] .window__body { padding: 28px 22px 30px; }
+      .gallery__grid,
+      .gallery__skeleton { column-count: 1; grid-template-columns: 1fr; }
+      .gallery__item video { max-height: 62vh; object-fit: cover; }
+      .lightbox { padding: 12px; }
+      .lightbox__prev, .lightbox__next { width: 36px; height: 36px; }
+    }
+
+    @media (max-width: 359px) {
+      #clockDate { display: none; }
+    }
+
+    /* Телефон в альбомной ориентации: сетка уходит влево, в небо */
+    @media (orientation: landscape) and (max-height: 560px) {
+      .desktop { right: auto; width: 57%; }
+      .desktop__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
+    }
+    @media (max-height: 420px) {
+      :root { --dock-size: 44px; }
+    }
+
+    /* Если backdrop-filter не поддерживается — делаем подложки плотнее */
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .menubar { background: rgba(255, 255, 255, .78); }
+      .dock { background: rgba(255, 255, 255, .66); }
+      .window, .toast { background: rgba(249, 250, 251, .96); }
+    }
+
+    /* ============================================================
+       Анимации
+       ============================================================ */
+    @keyframes icon-in {
+      from { opacity: 0; transform: translateY(14px) scale(.94); }
+    }
+    @keyframes bar-in {
+      from { transform: translateY(-100%); }
+    }
+    @keyframes dock-in {
+      from { transform: translateY(160%); }
+    }
+    @keyframes dock-bounce {
+      0%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-34%); }
+      55% { transform: translateY(0); }
+      75% { transform: translateY(-12%); }
+    }
+    @keyframes caret {
+      50% { opacity: 0; }
+    }
+    @keyframes shimmer {
+      from { background-position: 150% 0; }
+      to { background-position: -150% 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-delay: 0s !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        transition-delay: 0s !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <h1 class="sr-only">Портфолио — рабочий стол</h1>
+
+  <!-- SVG-спрайт: папка, файл и иконки программ -->
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="g-folder-back" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ccd6de"/>
+        <stop offset="1" stop-color="#aebbc6"/>
+      </linearGradient>
+      <linearGradient id="g-folder-front" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff"/>
+        <stop offset="1" stop-color="#e3eaf0"/>
+      </linearGradient>
+      <linearGradient id="g-paper" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff"/>
+        <stop offset="1" stop-color="#e9eef2"/>
+      </linearGradient>
+      <linearGradient id="g-tile-dark" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#363a41"/>
+        <stop offset="1" stop-color="#17191d"/>
+      </linearGradient>
+      <linearGradient id="g-tile-light" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff"/>
+        <stop offset="1" stop-color="#dbe2e8"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Папка -->
+    <symbol id="i-folder" viewBox="0 0 96 80">
+      <path fill="url(#g-folder-back)" stroke="#3c5064" stroke-opacity=".22" stroke-width=".75" d="M8 16a8 8 0 0 1 8-8h19.4a8 8 0 0 1 5.8 2.5l3 3.1A8 8 0 0 0 50 16h30a8 8 0 0 1 8 8v40a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8z"/>
+      <path fill="url(#g-folder-front)" stroke="#3c5064" stroke-opacity=".22" stroke-width=".75" d="M8 31a7 7 0 0 1 7-7h66a7 7 0 0 1 7 7v33a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8z"/>
+      <path fill="none" stroke="#ffffff" stroke-opacity=".9" d="M15 24.5h66"/>
+    </symbol>
+
+    <!-- Текстовый файл -->
+    <symbol id="i-txt" viewBox="0 0 96 80">
+      <path fill="url(#g-paper)" stroke="#3c5064" stroke-opacity=".22" stroke-width=".75" d="M31 5h25l15 15v48a7 7 0 0 1-7 7H31a7 7 0 0 1-7-7V12a7 7 0 0 1 7-7z"/>
+      <path fill="#c5cfd8" d="M56 5l15 15h-9a6 6 0 0 1-6-6z"/>
+      <g fill="#aab6c1">
+        <rect x="32" y="31" width="31" height="3" rx="1.5"/>
+        <rect x="32" y="39" width="31" height="3" rx="1.5"/>
+        <rect x="32" y="47" width="23" height="3" rx="1.5"/>
+        <rect x="32" y="55" width="27" height="3" rx="1.5"/>
+      </g>
+    </symbol>
+
+    <!-- Photoshop -->
+    <symbol id="i-ps" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14.5" fill="#001e36"/>
+      <text class="glyph" x="32" y="42" text-anchor="middle" fill="#31a8ff">Ps</text>
+    </symbol>
+
+    <!-- Illustrator -->
+    <symbol id="i-ai" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14.5" fill="#330000"/>
+      <text class="glyph" x="32" y="42" text-anchor="middle" fill="#ff9a00">Ai</text>
+    </symbol>
+
+    <!-- After Effects -->
+    <symbol id="i-ae" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14.5" fill="#00005b"/>
+      <text class="glyph" x="32" y="42" text-anchor="middle" fill="#9999ff">Ae</text>
+    </symbol>
+
+    <!-- Figma -->
+    <symbol id="i-figma" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14.5" fill="#1e1e1e"/>
+      <path fill="#f24e1e" d="M32 14h-6a6 6 0 0 0 0 12h6z"/>
+      <path fill="#ff7262" d="M32 14h6a6 6 0 0 1 0 12h-6z"/>
+      <path fill="#a259ff" d="M32 26h-6a6 6 0 0 0 0 12h6z"/>
+      <circle fill="#1abcfe" cx="38" cy="32" r="6"/>
+      <path fill="#0acf83" d="M26 38h6v6a6 6 0 1 1-6-6z"/>
+    </symbol>
+
+    <!-- DaVinci Resolve -->
+    <symbol id="i-resolve" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14.5" fill="url(#g-tile-dark)"/>
+      <circle cx="32" cy="32" r="21" fill="#0f1114"/>
+      <path fill="#36c2e8" d="M32 30.5c-5-5.2-7-8.6-7-11.5a7 7 0 0 1 14 0c0 2.9-2 6.3-7 11.5z"/>
+      <path fill="#f2564e" transform="rotate(120 32 32)" d="M32 30.5c-5-5.2-7-8.6-7-11.5a7 7 0 0 1 14 0c0 2.9-2 6.3-7 11.5z"/>
+      <path fill="#f5cf47" transform="rotate(240 32 32)" d="M32 30.5c-5-5.2-7-8.6-7-11.5a7 7 0 0 1 14 0c0 2.9-2 6.3-7 11.5z"/>
+    </symbol>
+
+    <!-- Почта / контакты -->
+    <symbol id="i-mail" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14.5" fill="url(#g-tile-light)"/>
+      <rect x="13.5" y="19.5" width="37" height="25" rx="5.5" fill="none" stroke="#1d1d1f" stroke-width="2.6"/>
+      <path fill="none" stroke="#1d1d1f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M15.5 23.5 32 35.5l16.5-12"/>
+    </symbol>
+  </svg>
+
+  <!-- Фон -->
+  <div class="wallpaper" aria-hidden="true">
+    <div class="wallpaper__photo" id="wallpaperPhoto"></div>
+  </div>
+
+  <!-- Строка меню -->
+  <header class="menubar" id="menubar">
+    <div class="menubar__group">
+      <span class="menubar__logo" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 14 14" focusable="false">
+          <path d="M7 1v12M1.8 4l10.4 6M12.2 4 1.8 10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <strong class="menubar__app">Портфолио</strong>
+      <button class="menubar__item" type="button" data-open="about" aria-haspopup="dialog">Обо мне</button>
+      <button class="menubar__item" type="button" data-open="contact" aria-haspopup="dialog">Контакты</button>
+    </div>
+    <time class="menubar__clock" id="clock"><span id="clockDate"></span><span id="clockTime"></span></time>
+  </header>
+
+  <!-- Рабочий стол: иконки создаёт скрипт из списка DESKTOP_ITEMS -->
+  <main class="desktop" id="desktop" aria-label="Рабочий стол">
+    <div class="desktop__grid" id="desktopGrid"></div>
+  </main>
+
+  <!-- Док: иконки создаёт скрипт из списка DOCK_ITEMS -->
+  <div class="dock-wrap" id="dockWrap">
+    <nav class="dock" id="dock" aria-label="Док"></nav>
+  </div>
+
+  <!-- Уведомление о том, что фото не найдено -->
+  <div class="toast" id="toast" role="status" hidden>
+    <svg class="toast__icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg>
+    <div>
+      <p class="toast__title">Фоновое фото не найдено</p>
+      <p class="toast__text">Положите снимок в папку «Фото» под именем <b>background.jpg</b>. Пока показана заглушка.</p>
+    </div>
+    <button class="toast__close" id="toastClose" type="button" aria-label="Закрыть уведомление">
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+        <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Модальное окно -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal__scrim" id="scrim"></div>
+
+    <section class="window" id="window" role="dialog" aria-modal="true" aria-labelledby="windowTitle" tabindex="-1">
+      <header class="window__bar">
+        <div class="lights">
+          <button class="light light--close" id="windowClose" type="button" aria-label="Закрыть окно">
+            <svg viewBox="0 0 8 8" aria-hidden="true" focusable="false">
+              <path d="M1.7 1.7l4.6 4.6M6.3 1.7 1.7 6.3" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <span class="light" aria-hidden="true"></span>
+          <span class="light" aria-hidden="true"></span>
+        </div>
+        <h2 class="window__title" id="windowTitle">
+          <svg class="window__title-icon" id="windowTitleIcon" aria-hidden="true" focusable="false"></svg>
+          <span class="window__title-text" id="windowTitleText"></span>
+        </h2>
+      </header>
+
+      <div class="window__body" id="windowBody"></div>
+
+      <footer class="window__foot" id="windowFoot" hidden>
+        <button class="navbtn" id="prevBtn" type="button" aria-label="Предыдущий проект">
+          <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+            <path d="M8.75 2.5 4.25 7l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Назад</span>
+        </button>
+
+        <button class="navbtn" id="nextBtn" type="button" aria-label="Следующий проект">
+          <span>Далее</span>
+          <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+            <path d="M5.25 2.5 9.75 7l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Просмотр изображения на весь экран -->
+  <div class="lightbox" id="lightbox" hidden>
+    <figure class="lightbox__stage" id="lightboxStage"></figure>
+    <button class="lightbox__btn lightbox__close" id="lightboxClose" type="button" aria-label="Закрыть просмотр">
+      <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+        <path d="M2.5 2.5l9 9M11.5 2.5l-9 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <button class="lightbox__btn lightbox__prev" id="lightboxPrev" type="button" aria-label="Предыдущее изображение">
+      <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+        <path d="M8.75 2.5 4.25 7l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <button class="lightbox__btn lightbox__next" id="lightboxNext" type="button" aria-label="Следующее изображение">
+      <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+        <path d="M5.25 2.5 9.75 7l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <span class="lightbox__index" id="lightboxCount" aria-live="polite"></span>
+  </div>
+
+  <noscript><p class="noscript">Чтобы открыть рабочий стол, включите JavaScript.</p></noscript>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* ============================================================
+       1. ДАННЫЕ. Все тексты — заглушки, замените их своими.
+       ============================================================ */
+
+    /* Фон ищется в папке «Фото» рядом с index.html (берётся первый найденный файл). */
+    const WALLPAPER_FILES = [
+      'Фото/background.jpg',
+      'Фото/background.jpeg',
+      'Фото/background.png',
+      'Фото/background.webp'
+    ];
+
+    /* Содержимое окон: папки с медиа, заметка «Обо мне», контакты. */
+    const WINDOWS = {
+      /* Папки: содержимое подхватывается из подпапок внутри «Фото».
+         dir — имя подпапки, из которой читаются файлы. */
+      video:   { type: 'gallery', name: 'Видео',      dir: 'Видео' },
+      photo:   { type: 'gallery', name: 'Фотосъёмка', dir: 'Фотосъёмка' },
+      posters: { type: 'gallery', name: 'Плакаты',    dir: 'Плакаты' },
+
+      about: {
+        type: 'note',
+        name: 'Обо мне.txt',
+        lines: [
+          'Привет!',
+          'Меня зовут Стас, я графический дизайнер, фотограф и видеограф. Специализируюсь на создании визуального контента — от айдентики и макетов до съёмки и монтажа роликов. В работе сочетаю эстетику и практичность, чтобы каждый проект говорил за себя.',
+          'Активно занимаюсь волонтёрской деятельностью в студенческих отрядах и акции «Снежный Десант», работаю в детских лагерях. Здесь я применяю свои навыки дизайна, фото- и видеосъёмки для создания ярких и запоминающихся материалов — от оформления мероприятий до репортажных кадров и итоговых видео.',
+          'Открыт к интересным проектам и сотрудничеству. Если вам нужен ответственный исполнитель, который любит своё дело и умеет находить общий язык с любой аудиторией, — давайте работать вместе.'
+        ]
+      },
+
+      contact: {
+        type: 'contact',
+        name: 'Контакты',
+        icon: 'mail',
+        title: 'Давайте работать вместе',
+        text: 'Напишите пару слов о задаче — отвечу в течение дня. Все контакты ниже.',
+        email: 'stasyashikkk@yadex.ru',
+        links: [
+          { label: 'Telegram', value: '@stasyashikkk', href: 'https://t.me/stasyashikkk' },
+          { label: 'ВКонтакте', value: 'vk.ru/strelka52prod', href: 'https://vk.ru/strelka52prod' }
+        ]
+      }
+    };
+
+    /* Иконки рабочего стола. x и y — доли свободного места:
+       0 — левый/верхний край, 1 — правый/нижний. Герой фото справа, поэтому папки
+       разбросаны по небу слева, а заметка «висит» у правого края. */
+    const DESKTOP_ITEMS = [
+      { id: 'video',   icon: 'folder', x: 0.06,  y: 0.08 },
+      { id: 'photo',   icon: 'folder', x: 0.37,  y: 0.20 },
+      { id: 'posters', icon: 'folder', x: 0.15,  y: 0.60 },
+      { id: 'about',   icon: 'txt',    x: 0.965, y: 0.30 }
+    ];
+
+    /* Иконки дока ('|' — разделитель).
+       Программы — декоративные: при клике только подпрыгивают, окно не открывают.
+       Элемент с полем open открывает соответствующее окно из WINDOWS. */
+    const DOCK_ITEMS = [
+      { name: 'Photoshop',       icon: 'ps' },
+      { name: 'Illustrator',     icon: 'ai' },
+      { name: 'Figma',           icon: 'figma' },
+      { name: 'After Effects',   icon: 'ae' },
+      { name: 'DaVinci Resolve', icon: 'resolve' },
+      '|',
+      { open: 'contact' }
+    ];
+
+    /* ============================================================
+       1а. Медиа в папках
+       Сайт сам находит файлы, которые вы положили в подпапки «Фото»:
+       достаточно назвать их по порядку — 1.jpg, 2.jpg, 3.jpg…
+       Порядок показа совпадает с нумерацией.
+       Для произвольных имён файлов перечислите их в «список.txt»
+       внутри той же подпапки (одна строка — один файл, # — комментарий).
+       ============================================================ */
+    const MEDIA_ROOT = 'Фото/';
+    const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'];
+    const VIDEO_EXTS = ['mp4', 'webm', 'mov', 'm4v'];
+    const MAX_GAPS = 1;         /* сколько пропущенных номеров подряд допускаем */
+    const PROBE_TIMEOUT = 8000; /* сколько ждём ответа от одного файла */
+
+    const mediaCache = {};
+
+    /* Проверяем картинку: файл существует и открывается */
+    function probeImage(src) {
+      return new Promise(resolve => {
+        const image = new Image();
+        let settled = false;
+        let timer = 0;
+        const finish = ok => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          image.onload = image.onerror = null;
+          resolve(ok ? { kind: 'image', src: src } : null);
+        };
+        image.onload = () => finish(true);
+        image.onerror = () => finish(false);
+        timer = window.setTimeout(() => finish(false), PROBE_TIMEOUT);
+        image.src = src;
+      });
+    }
+
+    /* Проверяем видео: файл существует и браузер умеет его читать */
+    function probeVideo(src) {
+      return new Promise(resolve => {
+        const video = document.createElement('video');
+        let settled = false;
+        let timer = 0;
+        const finish = ok => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          video.onloadedmetadata = video.onerror = null;
+          video.removeAttribute('src');
+          video.load();
+          resolve(ok ? { kind: 'video', src: src } : null);
+        };
+        video.preload = 'metadata';
+        video.muted = true;
+        video.onloadedmetadata = () => finish(true);
+        video.onerror = () => finish(false);
+        timer = window.setTimeout(() => finish(false), PROBE_TIMEOUT + 2000);
+        video.src = src;
+      });
+    }
+
+    /* Необязательный «список.txt» с произвольными именами файлов */
+    async function readManifest(dir) {
+      try {
+        const response = await fetch(encodeURI(MEDIA_ROOT + dir + '/список.txt'), { cache: 'no-store' });
+        if (!response.ok) return null;
+        const lines = (await response.text())
+          .split(/\r?\n/)
+          .map(line => line.trim())
+          .filter(line => line && line.charAt(0) !== '#');
+        return lines.length ? lines : null;
+      } catch (error) {
+        return null;   /* при открытии с диска запросы запрещены — работаем по нумерации */
+      }
+    }
+
+    function entryFor(dir, fileName) {
+      const ext = (fileName.split('.').pop() || '').toLowerCase();
+      return {
+        kind: VIDEO_EXTS.indexOf(ext) !== -1 ? 'video' : 'image',
+        src: encodeURI(MEDIA_ROOT + dir + '/' + fileName)
+      };
+    }
+
+    /* Перебираем номера без ограничения, пока не встретятся два пропуска подряд. */
+    async function scanFolder(dir) {
+      const manifest = await readManifest(dir);
+      if (manifest) return manifest.map(name => entryFor(dir, name));
+
+      const items = [];
+      const seen = new Set();
+      let gaps = 0;
+
+      for (let index = 1; gaps <= MAX_GAPS; index++) {
+        const bases = index < 10 ? [String(index), '0' + index] : [String(index)];
+        const candidates = [];
+        bases.forEach(base => {
+          IMAGE_EXTS.forEach(ext => candidates.push({ kind: 'image', src: encodeURI(MEDIA_ROOT + dir + '/' + base + '.' + ext) }));
+          VIDEO_EXTS.forEach(ext => candidates.push({ kind: 'video', src: encodeURI(MEDIA_ROOT + dir + '/' + base + '.' + ext) }));
+        });
+
+        const results = await Promise.all(candidates.map(item =>
+          item.kind === 'image' ? probeImage(item.src) : probeVideo(item.src)
+        ));
+
+        let found = 0;
+        candidates.forEach((item, i) => {
+          if (results[i] && !seen.has(item.src)) { seen.add(item.src); items.push(item); found++; }
+        });
+        gaps = found ? 0 : gaps + 1;
+      }
+      return items;
+    }
+
+    function mediaState(id) {
+      return mediaCache[id] || { status: 'idle', items: [] };
+    }
+
+    function scheduleRender(id) {
+      if (isOpen && currentId === id) renderWindow(id);
+    }
+
+    /* Содержимое папки читается один раз — при первом открытии */
+    function ensureMedia(id) {
+      const data = WINDOWS[id];
+      if (!data || data.type !== 'gallery') return;
+      const state = mediaCache[id];
+      if (state && state.status !== 'loading') { scheduleRender(id); return; }
+      if (state) return;
+
+      mediaCache[id] = { status: 'loading', items: [] };
+      scheduleRender(id);
+
+      scanFolder(data.dir).then(items => {
+        mediaCache[id] = { status: items.length ? 'ready' : 'empty', items };
+        scheduleRender(id);
+      });
+    }
+
+    /* ============================================================
+       2. Вспомогательное
+       ============================================================ */
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+    const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+
+    const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    const esc = text => String(text).replace(/[&<>"']/g, char => ESC_MAP[char]);
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const compactMode = window.matchMedia('(max-width: 820px), (max-height: 560px)');
+
+    const menubar = $('#menubar');
+    const desktop = $('#desktop');
+    const grid = $('#desktopGrid');
+    const dockWrap = $('#dockWrap');
+    const dock = $('#dock');
+    const toast = $('#toast');
+    const modal = $('#modal');
+    const scrim = $('#scrim');
+    const win = $('#window');
+    const winBody = $('#windowBody');
+    const winFoot = $('#windowFoot');
+
+    const winTitleText = $('#windowTitleText');
+    const winTitleIcon = $('#windowTitleIcon');
+
+    /* ============================================================
+       3. Фон и уведомление
+       ============================================================ */
+    const photo = $('#wallpaperPhoto');
+    let toastTimer = 0;
+
+    function showToast() {
+      toast.hidden = false;
+      void toast.offsetWidth;
+      toast.classList.add('is-visible');
+      toastTimer = window.setTimeout(hideToast, 14000);
+    }
+
+    function hideToast() {
+      window.clearTimeout(toastTimer);
+      toast.classList.remove('is-visible');
+      window.setTimeout(() => { toast.hidden = true; }, 500);
+    }
+
+    $('#toastClose').addEventListener('click', hideToast);
+
+    /* Перебираем варианты имени файла; если ни один не найден — остаётся заглушка. */
+    function loadWallpaper(index) {
+      if (index >= WALLPAPER_FILES.length) {
+        window.setTimeout(showToast, 1600);
+        return;
+      }
+      const probe = new Image();
+      probe.onload = () => {
+        photo.style.backgroundImage = 'url("' + probe.src + '")';
+        requestAnimationFrame(() => photo.classList.add('is-loaded'));
+      };
+      probe.onerror = () => loadWallpaper(index + 1);
+      probe.src = WALLPAPER_FILES[index];
+    }
+    loadWallpaper(0);
+
+    /* ============================================================
+       4. Часы в строке меню
+       ============================================================ */
+    const clock = $('#clock');
+    const clockDate = $('#clockDate');
+    const clockTime = $('#clockTime');
+    const dateFormat = new Intl.DateTimeFormat('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
+    const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+    function tick() {
+      const now = new Date();
+      const parts = {};
+      dateFormat.formatToParts(now).forEach(part => { parts[part.type] = part.value; });
+      const weekday = (parts.weekday || '').replace('.', '');
+      clockDate.textContent = weekday.charAt(0).toUpperCase() + weekday.slice(1) + ' ' + parts.day + ' ' + parts.month;
+      clockTime.textContent = timeFormat.format(now);
+      clock.setAttribute('datetime', now.toISOString());
+    }
+    tick();
+    window.setInterval(tick, 10000);
+
+    /* ============================================================
+       5. Иконки рабочего стола
+       ============================================================ */
+    const iconEls = {};
+
+    DESKTOP_ITEMS.forEach((item, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'icon';
+      button.dataset.open = item.id;
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.style.setProperty('--x', item.x);
+      button.style.setProperty('--y', item.y);
+      button.style.setProperty('--i', index);   /* задержка появления (fade-in по очереди) */
+      button.innerHTML =
+        '<span class="icon__art"><svg aria-hidden="true" focusable="false"><use href="#i-' + item.icon + '"/></svg></span>' +
+        '<span class="icon__label">' + esc(WINDOWS[item.id].name) + '</span>';
+      grid.appendChild(button);
+      iconEls[item.id] = button;
+      makeDraggable(button);
+    });
+
+    /* Перетаскивание иконок (только в «настольном» режиме). Короткое нажатие — это клик. */
+    function makeDraggable(el) {
+      let drag = null;
+
+      el.addEventListener('pointerdown', event => {
+        if (compactMode.matches) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        const rect = el.getBoundingClientRect();
+        const area = desktop.getBoundingClientRect();
+        drag = {
+          id: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          left: rect.left - area.left,
+          top: rect.top - area.top,
+          freeW: Math.max(area.width - rect.width, 1),
+          freeH: Math.max(area.height - rect.height, 1),
+          moved: false
+        };
+        try { el.setPointerCapture(event.pointerId); } catch (error) { /* не критично */ }
+      });
+
+      el.addEventListener('pointermove', event => {
+        if (!drag || event.pointerId !== drag.id) return;
+        const dx = event.clientX - drag.startX;
+        const dy = event.clientY - drag.startY;
+        if (!drag.moved) {
+          if (Math.hypot(dx, dy) < 6) return;
+          drag.moved = true;
+          el.classList.add('is-dragging');
+        }
+        el.style.setProperty('--x', clamp((drag.left + dx) / drag.freeW, 0, 1).toFixed(4));
+        el.style.setProperty('--y', clamp((drag.top + dy) / drag.freeH, 0, 1).toFixed(4));
+      });
+
+      const endDrag = event => {
+        if (!drag || event.pointerId !== drag.id) return;
+        if (drag.moved) {
+          el.classList.remove('is-dragging');
+          /* после перетаскивания клик не должен открыть окно */
+          el.dataset.dragged = '1';
+          window.setTimeout(() => { delete el.dataset.dragged; }, 80);
+        }
+        drag = null;
+      };
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
+    }
+
+    /* ============================================================
+       6. Док
+       ============================================================ */
+    DOCK_ITEMS.forEach(item => {
+      if (item === '|') {
+        const separator = document.createElement('span');
+        separator.className = 'dock__sep';
+        separator.setAttribute('aria-hidden', 'true');
+        dock.appendChild(separator);
+        return;
+      }
+
+      const data = item.open ? WINDOWS[item.open] : item;
+      let el;
+
+      if (item.open) {
+        /* Кнопка, открывающая окно (контакты) */
+        el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'dock__item';
+        el.dataset.open = item.open;
+        el.setAttribute('aria-haspopup', 'dialog');
+      } else {
+        /* Декоративная программа: подсказка, увеличение и прыжок — без окна */
+        el = document.createElement('span');
+        el.className = 'dock__item dock__item--app';
+        el.setAttribute('role', 'img');
+      }
+
+      el.setAttribute('aria-label', data.name);
+      el.innerHTML =
+        '<span class="dock__tip" aria-hidden="true">' + esc(data.name) + '</span>' +
+        '<svg class="dock__icon" aria-hidden="true" focusable="false"><use href="#i-' + data.icon + '"/></svg>';
+      dock.appendChild(el);
+    });
+
+    const ruler = document.createElement('span');
+    ruler.className = 'dock__ruler';
+    ruler.setAttribute('aria-hidden', 'true');
+    dock.appendChild(ruler);
+
+    /* Эффект увеличения: размер каждой иконки зависит от расстояния до курсора. */
+    function initDockMagnify() {
+      const items = $$('.dock__item', dock);
+      let base = ruler.getBoundingClientRect().width;
+      const sizes = items.map(() => base);
+      let pointerX = null;
+      let raf = 0;
+
+      function frame() {
+        raf = 0;
+        const calm = reduceMotion.matches;
+        const maxScale = calm ? 1.14 : 1.52;   /* во сколько раз растёт иконка под курсором */
+        const range = base * 2.7;              /* радиус влияния курсора */
+
+        /* сначала читаем геометрию, потом пишем стили */
+        const centers = items.map(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.left + rect.width / 2;
+        });
+
+        let settled = true;
+        items.forEach((el, i) => {
+          let target = base;
+          if (pointerX !== null) {
+            const t = Math.min(Math.abs(pointerX - centers[i]) / range, 1);
+            target = base * (1 + (maxScale - 1) * (0.5 + 0.5 * Math.cos(Math.PI * t)));
+          }
+          sizes[i] += (target - sizes[i]) * (calm ? 1 : 0.24);
+          if (Math.abs(target - sizes[i]) < 0.12) sizes[i] = target; else settled = false;
+          el.style.setProperty('--size', sizes[i].toFixed(2) + 'px');
+        });
+
+        if (!settled) {
+          raf = requestAnimationFrame(frame);
+        } else if (pointerX === null) {
+          items.forEach(el => el.style.removeProperty('--size'));
+        }
+      }
+
+      const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+      const reset = () => { pointerX = null; dock.classList.remove('is-hot'); kick(); };
+
+      dock.addEventListener('pointermove', event => {
+        if (event.pointerType === 'touch') return;
+        pointerX = event.clientX;
+        dock.classList.add('is-hot');
+        kick();
+      });
+      dock.addEventListener('pointerleave', reset);
+
+      window.addEventListener('resize', () => {
+        pointerX = null;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        dock.classList.remove('is-hot');
+        items.forEach(el => el.style.removeProperty('--size'));
+        base = ruler.getBoundingClientRect().width;
+        sizes.fill(base);
+      });
+
+      return { reset };
+    }
+    const dockMagnify = initDockMagnify();
+
+    /* Прыжок иконки в доке, как при запуске программы в macOS. */
+    function bounceDockItem(el) {
+      if (reduceMotion.matches) return;
+      el.classList.remove('is-launching');
+      void el.offsetWidth;
+      el.classList.add('is-launching');
+    }
+
+    /* Точка под иконкой дока — пока открыто окно, вызванное из неё. */
+    function setDockRunning(el) {
+      $$('.dock__item.is-running', dock).forEach(item => item.classList.remove('is-running'));
+      if (el && el.classList.contains('dock__item')) el.classList.add('is-running');
+    }
+
+    /* Программы в доке окно не открывают — только подпрыгивают. */
+    dock.addEventListener('click', event => {
+      const app = event.target.closest('.dock__item--app');
+      if (app) bounceDockItem(app);
+    });
+    dock.addEventListener('animationend', event => {
+      if (event.animationName !== 'dock-bounce') return;
+      const item = event.target.closest('.dock__item');
+      if (item) item.classList.remove('is-launching');
+    });
+
+    /* ============================================================
+       7. Окна
+       ============================================================ */
+    const TEMPLATES = {
+      /* Папка: только примеры работ — картинки и видео, без текста */
+      gallery: (data, id) => {
+        const state = mediaState(id);
+
+        if (state.status === 'idle' || state.status === 'loading') {
+          return `
+            <div class="gallery">
+              <div class="gallery__skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            </div>`;
+        }
+
+        if (state.status === 'empty') {
+          return `
+            <div class="gallery">
+              <div class="gallery__empty">
+                <h3>Пока пусто</h3>
+                <p>Положите файлы в папку рядом с <code>index.html</code> и назовите их по порядку: <code>1.jpg</code>, <code>2.jpg</code>, <code>3.jpg</code>… Затем обновите страницу.</p>
+                <p class="gallery__path">${esc(MEDIA_ROOT + data.dir + '/')}</p>
+                <p>Подходят изображения <code>jpg</code>, <code>jpeg</code>, <code>png</code>, <code>webp</code>, <code>gif</code>, <code>avif</code> и видео <code>mp4</code>, <code>webm</code>, <code>mov</code>. Файлы с любыми именами можно перечислить в <code>список.txt</code> внутри этой же папки.</p>
+              </div>
+            </div>`;
+        }
+
+        let imageIndex = 0;
+        const cards = state.items.map(item => {
+          if (item.kind === 'video') {
+            return `<div class="gallery__item gallery__item--video"><video src="${esc(item.src)}" controls playsinline preload="metadata"></video></div>`;
+          }
+          const index = imageIndex++;
+          return `<button class="gallery__item" type="button" data-view="${index}" aria-label="Открыть на весь экран"><img src="${esc(item.src)}" alt="" loading="lazy" decoding="async"></button>`;
+        }).join('');
+
+        return `<div class="gallery"><div class="gallery__grid">${cards}</div></div>`;
+      },
+
+      note: data => `
+        <div class="note">
+          ${data.lines.map((line, i, all) =>
+            `<p>${esc(line)}${i === all.length - 1 ? '<span class="note__caret" aria-hidden="true"></span>' : ''}</p>`
+          ).join('')}
+        </div>`,
+
+      contact: data => `
+        <div class="contact">
+          <p class="doc__kicker">На связи</p>
+          <h3 class="contact__title">${esc(data.title)}</h3>
+          <p class="contact__text">${esc(data.text)}</p>
+          <a class="btn" href="mailto:${esc(data.email)}">Написать письмо</a>
+          <ul class="contact__list">
+            <li><span>Почта</span><a href="mailto:${esc(data.email)}">${esc(data.email)}</a></li>
+            ${data.links.map(link =>
+              `<li><span>${esc(link.label)}</span><a href="${esc(link.href)}" target="_blank" rel="noopener noreferrer">${esc(link.value)}<span class="sr-only"> (откроется в новой вкладке)</span></a></li>`
+            ).join('')}
+          </ul>
+        </div>`
+    };
+
+    const folderIds = DESKTOP_ITEMS.map(item => item.id).filter(id => WINDOWS[id].type === 'gallery');
+    const backgroundEls = [menubar, desktop, dockWrap, toast];
+
+    let currentId = null;
+    let currentTrigger = null;
+    let isOpen = false;
+    let openedAt = 0;
+    let closeTimer = 0;
+    let swapTimer = 0;
+
+    function renderWindow(id) {
+      const data = WINDOWS[id];
+      const iconId = data.type === 'gallery' ? 'folder' : data.type === 'note' ? 'txt' : data.icon;
+
+      win.dataset.type = data.type;
+      winTitleText.textContent = data.name;
+      winTitleIcon.innerHTML = '<use href="#i-' + iconId + '"/>';
+      winBody.innerHTML = TEMPLATES[data.type](data, id);
+      winBody.scrollTop = 0;
+
+      winFoot.hidden = data.type !== 'gallery';
+    }
+
+    /* Окно «вырастает» из иконки, по которой кликнули, и сворачивается обратно в неё. */
+    function setOrigin(trigger) {
+      if (!trigger || !trigger.isConnected) {
+        win.style.transformOrigin = '50% 50%';
+        return;
+      }
+      const rect = trigger.getBoundingClientRect();
+      const x = rect.left + rect.width / 2 - win.offsetLeft;
+      const y = rect.top + rect.height / 2 - win.offsetTop;
+      win.style.transformOrigin = x.toFixed(1) + 'px ' + y.toFixed(1) + 'px';
+    }
+
+    function setBackgroundInert(state) {
+      backgroundEls.forEach(el => {
+        if (state) el.setAttribute('inert', '');
+        else el.removeAttribute('inert');
+      });
+    }
+
+    function openWindow(id, trigger) {
+      if (!WINDOWS[id]) return;
+      window.clearTimeout(closeTimer);
+      window.clearTimeout(swapTimer);
+      winBody.classList.remove('is-swapping');
+
+      currentId = id;
+      currentTrigger = trigger || null;
+      ensureMedia(id);
+      setDockRunning(currentTrigger);
+      renderWindow(id);
+
+      modal.hidden = false;
+      modal.classList.remove('is-closing');
+      setOrigin(currentTrigger);
+      void win.offsetWidth;                 /* фиксируем стартовое состояние анимации */
+      modal.classList.add('is-open');
+
+      isOpen = true;
+      openedAt = performance.now();
+      dockMagnify.reset();
+      setBackgroundInert(true);
+      win.focus({ preventScroll: true });
+    }
+
+    function closeWindow() {
+      if (!isOpen) return;
+      isOpen = false;
+      if (lightboxOpen) closeLightbox();
+      window.clearTimeout(swapTimer);
+
+      setOrigin(currentTrigger);
+      modal.classList.add('is-closing');
+      modal.classList.remove('is-open');
+      setBackgroundInert(false);
+      setDockRunning(null);
+
+      if (currentTrigger && currentTrigger.isConnected) {
+        currentTrigger.focus({ preventScroll: true });
+      }
+
+      closeTimer = window.setTimeout(() => {
+        modal.hidden = true;
+        modal.classList.remove('is-closing');
+      }, reduceMotion.matches ? 0 : 290);
+    }
+
+    /* Листание папок внутри окна. */
+    function stepProject(direction) {
+      if (!isOpen || WINDOWS[currentId].type !== 'gallery') return;
+      const index = folderIds.indexOf(currentId);
+      currentId = folderIds[(index + direction + folderIds.length) % folderIds.length];
+      currentTrigger = iconEls[currentId] || currentTrigger;
+      ensureMedia(currentId);
+
+      winBody.classList.add('is-swapping');
+      window.clearTimeout(swapTimer);
+      swapTimer = window.setTimeout(() => {
+        renderWindow(currentId);
+        winBody.classList.remove('is-swapping');
+      }, reduceMotion.matches ? 0 : 140);
+    }
+
+    /* Tab не выходит за пределы открытого окна. */
+    function trapFocus(event) {
+      const focusable = $$('button:not([disabled]), a[href]', win).filter(el => el.offsetParent !== null);
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey && (active === first || active === win)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    /* ============================================================
+       8. События
+       ============================================================ */
+
+    /* Любой элемент с data-open открывает своё окно. */
+    document.addEventListener('click', event => {
+      const opener = event.target.closest('[data-open]');
+      if (!opener) return;
+      if (opener.dataset.dragged) {
+        delete opener.dataset.dragged;
+        return;
+      }
+      if (opener.classList.contains('dock__item')) bounceDockItem(opener);
+      openWindow(opener.dataset.open, opener);
+    });
+
+    /* Закрытие: красная кнопка-крестик, затемнённый фон, Escape. */
+    $('#windowClose').addEventListener('click', closeWindow);
+
+    scrim.addEventListener('click', () => {
+      /* второй щелчок двойного клика по папке не должен сразу закрыть окно */
+      if (performance.now() - openedAt < 420) return;
+      closeWindow();
+    });
+
+    $('#prevBtn').addEventListener('click', () => stepProject(-1));
+    $('#nextBtn').addEventListener('click', () => stepProject(1));
+
+    document.addEventListener('keydown', event => {
+      /* Сначала лайтбокс: пока он открыт, окно папки не должно ловить клавиши */
+      if (lightboxOpen) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeLightbox();
+        } else if (event.key === 'ArrowRight' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          stepLightbox(1);
+        } else if (event.key === 'ArrowLeft' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          stepLightbox(-1);
+        }
+        return;
+      }
+
+      if (!isOpen) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeWindow();
+      } else if (event.key === 'Tab') {
+        trapFocus(event);
+      } else if (!event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (event.key === 'ArrowRight') stepProject(1);
+        if (event.key === 'ArrowLeft') stepProject(-1);
+      }
+    });
+
+    /* ============================================================
+       9. Просмотр изображения на весь экран
+       ============================================================ */
+    const lightbox = $('#lightbox');
+    const lightboxStage = $('#lightboxStage');
+    const lightboxClose = $('#lightboxClose');
+    const lightboxPrev = $('#lightboxPrev');
+    const lightboxNext = $('#lightboxNext');
+    const lightboxCount = $('#lightboxCount');
+
+    let lightboxImages = [];
+    let lightboxAt = 0;
+    let lightboxOpen = false;
+    let lightboxTimer = 0;
+
+    function renderLightbox() {
+      const item = lightboxImages[lightboxAt];
+      if (!item) return;
+      lightboxStage.innerHTML = '<img src="' + esc(item.src) + '" alt="">';
+      lightboxCount.textContent = (lightboxAt + 1) + ' / ' + lightboxImages.length;
+      const single = lightboxImages.length < 2;
+      lightboxPrev.hidden = single;
+      lightboxNext.hidden = single;
+    }
+
+    function stepLightbox(direction) {
+      if (!lightboxImages.length) return;
+      lightboxAt = (lightboxAt + direction + lightboxImages.length) % lightboxImages.length;
+      renderLightbox();
+    }
+
+    function openLightbox(index) {
+      lightboxImages = mediaState(currentId).items.filter(item => item.kind === 'image');
+      if (!lightboxImages.length) return;
+
+      window.clearTimeout(lightboxTimer);
+      lightboxAt = Math.max(0, Math.min(index, lightboxImages.length - 1));
+      lightbox.hidden = false;
+      void lightbox.offsetWidth;
+      lightbox.classList.add('is-open');
+      lightboxOpen = true;
+      win.setAttribute('inert', '');
+      renderLightbox();
+      lightboxClose.focus({ preventScroll: true });
+    }
+
+    function closeLightbox() {
+      if (!lightboxOpen) return;
+      lightboxOpen = false;
+      lightbox.classList.remove('is-open');
+      win.removeAttribute('inert');
+
+      lightboxTimer = window.setTimeout(() => {
+        if (!lightboxOpen) {
+          lightbox.hidden = true;
+          lightboxStage.innerHTML = '';
+        }
+      }, reduceMotion.matches ? 0 : 260);
+
+      win.focus({ preventScroll: true });
+    }
+
+    /* Клик по примеру с картинкой открывает просмотр */
+    winBody.addEventListener('click', event => {
+      const card = event.target.closest('[data-view]');
+      if (card) openLightbox(Number(card.dataset.view));
+    });
+
+    lightboxClose.addEventListener('click', closeLightbox);
+    lightboxPrev.addEventListener('click', () => stepLightbox(-1));
+    lightboxNext.addEventListener('click', () => stepLightbox(1));
+
+    /* Клик по затемнённому фону закрывает просмотр, клик по самой картинке — нет */
+    lightbox.addEventListener('click', event => {
+      if (event.target === lightbox) closeLightbox();
+    });
+  })();
+  </script>
+</body>
+</html>
